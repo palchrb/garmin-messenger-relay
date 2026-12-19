@@ -29,21 +29,21 @@ func loadFixture(t *testing.T, name string) []byte {
 
 // Test constants matching Python conftest.py
 const (
-	testConvID          = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-	testMsgID           = "11111111-2222-3333-4444-555555555555"
-	testParentMsgID     = "66666666-7777-8888-9999-aaaaaaaaaaaa"
-	testLastMsgID       = "bbbbbbbb-cccc-dddd-eeee-ffffffffffff"
-	testMediaID         = "99999999-8888-7777-6666-555544443333"
-	testInstanceID      = "test-instance-id-12345"
-	testUserID          = "+15551234567"
-	testRecipientID     = "+15559876543"
-	testOtaUUID         = "22222222-3333-4444-5555-666677778888"
-	testStatusUserUUID  = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-	testUploadURL       = "https://s3.amazonaws.com/certus-media-manager-prod/"
-	testS3Key           = "media/uploads/test-object-key"
-	testS3DownloadURL   = "https://s3.amazonaws.com/certus-media-manager-prod/media/test.avif?AWSAccessKeyId=AKIATEST&Signature=testsig&Expires=9999999999"
-	testUserIdentifier1 = "308812345678901"
-	testUserIdentifier2 = "308812345678902"
+	testConvID           = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+	testMsgID            = "11111111-2222-3333-4444-555555555555"
+	testParentMsgID      = "66666666-7777-8888-9999-aaaaaaaaaaaa"
+	testLastMsgID        = "bbbbbbbb-cccc-dddd-eeee-ffffffffffff"
+	testMediaID          = "99999999-8888-7777-6666-555544443333"
+	testInstanceID       = "test-instance-id-12345"
+	testUserID           = "+15551234567"
+	testRecipientID      = "+15559876543"
+	testOtaUUID          = "22222222-3333-4444-5555-666677778888"
+	testStatusUserUUID   = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	testUploadURL        = "https://s3.amazonaws.com/certus-media-manager-prod/"
+	testS3Key            = "media/uploads/test-object-key"
+	testS3DownloadURL    = "https://s3.amazonaws.com/certus-media-manager-prod/media/test.avif?AWSAccessKeyId=AKIATEST&Signature=testsig&Expires=9999999999"
+	testUserIdentifier1  = "308812345678901"
+	testUserIdentifier2  = "308812345678902"
 	testDeviceInstanceID = "dddddddd-1111-2222-3333-444455556666"
 )
 
@@ -414,7 +414,7 @@ func TestFixtureDeviceMetadata(t *testing.T) {
 	require.Len(t, md.DeviceMetadata.DeviceMessageMetadata, 1)
 	dev := md.DeviceMetadata.DeviceMessageMetadata[0]
 	assert.Equal(t, ptr(uuid.MustParse(testDeviceInstanceID)), dev.DeviceInstanceID)
-	assert.Equal(t, ptr(int64(300234063904190)), dev.IMEI)
+	assert.Equal(t, ptr(IMEI("300234063904190")), dev.IMEI)
 	require.Len(t, dev.InReachMessageMetadata, 1)
 	sat := dev.InReachMessageMetadata[0]
 	assert.Equal(t, ptr(42), sat.Mtmsn)
@@ -663,4 +663,44 @@ func TestNetworkPropertiesResponse_Defaults(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`{}`), &resp))
 	assert.False(t, resp.DataConstrained)
 	assert.False(t, resp.EnablesPremiumMessaging)
+}
+
+// Shapes captured from live Hermes responses (values anonymized). Every field
+// must decode, so a field the models drop fails here.
+func TestFixtureConversationDetailSentVia(t *testing.T) {
+	raw := loadFixture(t, "conversation_detail_sentvia.json")
+	assert.Empty(t, UnknownFields(raw, ConversationDetailModel{}))
+
+	var d ConversationDetailModel
+	require.NoError(t, json.Unmarshal(raw, &d))
+	require.Len(t, d.Messages, 1)
+	m := d.Messages[0]
+	assert.Equal(t, ptr(SentViaSatellite), m.SentVia)
+	assert.Equal(t, ptr(IMEI("300000000000001")), m.FromImei)
+	assert.Nil(t, m.IntendedImei)
+	require.NotNil(t, m.UserLocation.LocationUpdatedTime)
+	assert.Equal(t, 2026, m.UserLocation.LocationUpdatedTime.Year())
+	require.Len(t, m.Status, 2)
+	assert.Equal(t, ptr("Hermes"), m.Status[1].StatusSource)
+	assert.Equal(t, "e5140000-0000-5000-8000-000000000003", m.Status[0].InstanceID.String())
+}
+
+func TestFixtureDeviceMetadataStringIMEI(t *testing.T) {
+	raw := loadFixture(t, "device_metadata_string_imei.json")
+	assert.Empty(t, UnknownFields(raw, []MessageDeviceMetadataV2{}))
+
+	var md []MessageDeviceMetadataV2
+	require.NoError(t, json.Unmarshal(raw, &md))
+	dev := md[0].DeviceMetadata.DeviceMessageMetadata[0]
+	assert.Equal(t, ptr(IMEI("300000000000001")), dev.IMEI)
+	assert.Equal(t, ptr(32770), dev.Mtmsn)
+	assert.Contains(t, dev.Mtmsns, "32770")
+}
+
+func TestIMEIAcceptsStringAndNumber(t *testing.T) {
+	var a, b IMEI
+	require.NoError(t, json.Unmarshal([]byte(`"300000000000001"`), &a))
+	require.NoError(t, json.Unmarshal([]byte(`300000000000001`), &b))
+	assert.Equal(t, a, b)
+	assert.Error(t, json.Unmarshal([]byte(`{}`), &a))
 }

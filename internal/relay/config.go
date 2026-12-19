@@ -15,6 +15,7 @@ type Config struct {
 	IMAP       IMAPConfig       `yaml:"imap"`
 	Forwarding ForwardingConfig `yaml:"forwarding"`
 	Alerts     AlertsConfig     `yaml:"alerts"`
+	Health     HealthConfig     `yaml:"health"`
 	Log        LogConfig        `yaml:"log"`
 }
 
@@ -70,6 +71,8 @@ type ForwardingConfig struct {
 	ForwardMedia bool `yaml:"forward_media"`
 	// ForwardLocation enables forwarding location data.
 	ForwardLocation bool `yaml:"forward_location"`
+	// MarkSatellite prefixes the subject with 🛰️ for messages sent over satellite.
+	MarkSatellite bool `yaml:"mark_satellite"`
 }
 
 // LogConfig controls logging output.
@@ -79,6 +82,13 @@ type LogConfig struct {
 	Level string `yaml:"level"`
 	// Pretty enables human-readable log output instead of JSON.
 	Pretty bool `yaml:"pretty"`
+}
+
+// HealthConfig controls the local /healthz endpoint used by the Docker healthcheck.
+type HealthConfig struct {
+	// Listen is the address for /healthz. Defaults to "127.0.0.1:8090".
+	// Set to "" to disable.
+	Listen string `yaml:"listen"`
 }
 
 // AlertsConfig controls email notifications for operational issues.
@@ -112,6 +122,7 @@ func DefaultConfig() Config {
 			ForwardText:                   true,
 			ForwardMedia:                  true,
 			ForwardLocation:               true,
+			MarkSatellite:                 true,
 		},
 		IMAP: IMAPConfig{
 			Port:            993,
@@ -120,6 +131,9 @@ func DefaultConfig() Config {
 		},
 		Alerts: AlertsConfig{
 			CooldownMinutes: 30,
+		},
+		Health: HealthConfig{
+			Listen: "127.0.0.1:8090",
 		},
 		Log: LogConfig{
 			Level:  "info",
@@ -238,6 +252,8 @@ forwarding:
   forward_text: true
   forward_media: true
   forward_location: true
+  # Prefix the subject with a satellite emoji for messages sent over satellite.
+  mark_satellite: true
 
 log:
   # level: trace | debug | info | warn | error
@@ -250,6 +266,12 @@ log:
 # alerts:
 #   email: "admin@example.com"
 #   cooldown_minutes: 30
+
+# Local health endpoint (/healthz) used by the Docker healthcheck. It reports
+# unhealthy when Garmin has been disconnected for 5+ minutes. Set listen to ""
+# to disable it.
+# health:
+#   listen: "127.0.0.1:8090"
 `
 	return os.WriteFile(path, []byte(example), 0o644)
 }

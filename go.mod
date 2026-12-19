@@ -2,7 +2,7 @@ module github.com/palchrb/garmin-messenger-relay
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/emersion/go-imap/v2 v2.0.0-beta.9

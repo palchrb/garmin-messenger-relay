@@ -44,3 +44,16 @@ jobs:
       - uses: golangci/golangci-lint-action@v9
         with:
           version: latest
+
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # Reports known vulnerabilities in code the relay actually calls.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

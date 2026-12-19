@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"net/http"
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
@@ -45,6 +47,8 @@ func main() {
 		cmdTestSMTP()
 	case "init":
 		cmdInit()
+	case "healthcheck":
+		cmdHealthcheck()
 	case "version":
 		fmt.Printf("garmin-messenger-relay %s (commit %s, built %s)\n", Version, Commit, BuildTime)
 	case "help", "-h", "--help":
@@ -69,6 +73,7 @@ Commands:
   run         Start the email forwarder (default command)
   status      Check Garmin session and SMTP connectivity
   test-smtp   Send a test email to verify SMTP settings
+  healthcheck Exit 0 if the running relay reports healthy (for Docker)
   version     Print version information
 
 Flags:
@@ -361,4 +366,29 @@ func cmdRun() {
 	}
 
 	log.Info().Msg("Shutdown complete")
+}
+
+// cmdHealthcheck queries the running relay's /healthz and exits 0 when it
+// reports healthy, 1 otherwise. Used by the Docker HEALTHCHECK.
+func cmdHealthcheck() {
+	listen := relay.DefaultConfig().Health.Listen
+	if cfg, err := relay.Load(configFlag()); err == nil {
+		listen = cfg.Health.Listen
+	}
+	if listen == "" {
+		fmt.Println("healthy: health endpoint disabled")
+		return
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get(relay.HealthURL(listen))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "unhealthy: %v\n", err)
+		os.Exit(1)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintf(os.Stderr, "unhealthy: HTTP %d\n", resp.StatusCode)
+		os.Exit(1)
+	}
+	fmt.Println("healthy")
 }

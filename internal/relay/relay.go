@@ -30,6 +30,7 @@ type Relay struct {
 	store    *MsgStore
 	imap     *IMAPClient
 	alerter  *Alerter
+	health   *health
 	log      *slog.Logger
 }
 
@@ -62,6 +63,7 @@ func New(cfg *Config, log *slog.Logger) (*Relay, error) {
 		mailer:  mailer,
 		store:   store,
 		alerter: NewAlerter(cfg.Alerts, mailer, log),
+		health:  newHealth(nil),
 		log:     log,
 	}
 
@@ -102,6 +104,7 @@ func (r *Relay) Run(ctx context.Context) error {
 
 	r.sr.OnOpen(func() {
 		r.log.Info("SignalR connected")
+		r.health.setConnected(true)
 		disconnectMu.Lock()
 		if disconnectTimer != nil {
 			disconnectTimer.Stop()
@@ -112,6 +115,7 @@ func (r *Relay) Run(ctx context.Context) error {
 
 	r.sr.OnClose(func() {
 		r.log.Warn("SignalR disconnected — will reconnect automatically")
+		r.health.setConnected(false)
 		disconnectMu.Lock()
 		if disconnectTimer == nil {
 			disconnectTimer = time.AfterFunc(5*time.Minute, func() {
@@ -129,6 +133,10 @@ func (r *Relay) Run(ctx context.Context) error {
 	})
 
 	r.log.Info("Listening for Garmin messages", "default_recipients", r.cfg.Forwarding.DefaultRecipients)
+
+	if r.cfg.Health.Listen != "" {
+		go serveHealth(ctx, r.cfg.Health.Listen, r.health, r.log)
+	}
 
 	// Start IMAP listener for inbound replies in a separate goroutine.
 	if r.imap != nil {
@@ -345,6 +353,9 @@ func (r *Relay) buildSubject(msg gm.MessageModel) string {
 	}
 
 	subject := fmt.Sprintf("[InReach] %s \u2022 %s", from, ts.Format("2006-01-02 15:04:05"))
+	if r.cfg.Forwarding.MarkSatellite && msg.SentVia != nil && *msg.SentVia == gm.SentViaSatellite {
+		subject = "\U0001F6F0\uFE0F " + subject
+	}
 
 	if msg.MediaType != nil {
 		switch *msg.MediaType {
@@ -400,6 +411,9 @@ func (r *Relay) buildEmailBody(msg gm.MessageModel) string {
 	}
 
 	fmt.Fprintf(&sb, "Sent: %s\n", ts.Format("2006-01-02 15:04:05"))
+	if msg.SentVia != nil {
+		fmt.Fprintf(&sb, "Sent via: %s\n", *msg.SentVia)
+	}
 	fmt.Fprintf(&sb, "Message ID: %s\n", msg.MessageID)
 
 	// Attachment info
