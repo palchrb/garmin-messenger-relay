@@ -1,0 +1,20 @@
+[
+  {
+    "hasAllMtDeviceMetadata": true,
+    "deviceMetadata": {
+      "userId": "aaaaaaaa-0000-5000-8000-000000000001",
+      "messageId": {"messageId": "08df0000-0000-0000-6045-bd7c95ef0000", "conversationId": "11111111-2222-5333-8444-555555555555"},
+      "deviceMessageMetadata": [
+        {
+          "deviceInstanceId": "e5140000-0000-5000-8000-000000000003",
+          "imei": "300000000000001",
+          "mtmsn": 32770,
+          "mtmsns": {"32770": null},
+          "inReachMessageMetadata": [
+            {"messageId": "08df0000-0000-0000-6045-bd7c95ef0000", "mtmsn": 32770, "text": null, "otaUuid": "6b230000-ab12-806f-80b4-e0d9caf78000"}
+          ]
+        }
+      ]
+    }
+  }
+]

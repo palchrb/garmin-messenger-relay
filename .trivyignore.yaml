@@ -1,0 +1,10 @@
+# Accepted findings for the Trivy image scan (.github/workflows/docker.yml).
+# Each entry needs a reason and an expiry date, after which it fails the scan again.
+vulnerabilities:
+  - id: CVE-2026-124747
+    paths: []
+    statement: >-
+      busybox wget heap overflow when resuming an FTP download. The relay never runs wget,
+      and not over FTP. The fix (busybox 1.38.0-r12) is not in Alpine 3.25 yet; the weekly
+      rebuild picks it up once it is.
+    expired_at: 2027-01-31

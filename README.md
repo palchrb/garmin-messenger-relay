@@ -86,6 +86,7 @@ forwarding:
   forward_text: true           # Forward text messages.
   forward_media: true          # Forward media attachments (images, audio).
   forward_location: true       # Forward GPS location and map links.
+  mark_satellite: true         # Prefix the subject with 🛰️ for messages sent over satellite.
 
 log:
   level: "info"                # Log level: trace, debug, info, warn, error.
@@ -96,6 +97,11 @@ log:
 # alerts:
 #   email: "admin@example.com"
 #   cooldown_minutes: 30       # Minimum minutes between repeated alerts.
+
+# Local health endpoint (/healthz) used by the Docker healthcheck. Set listen
+# to "" to disable it.
+# health:
+#   listen: "127.0.0.1:8090"
 EOF
 ```
 
@@ -155,6 +161,12 @@ docker compose run --rm garmin-relay test-smtp
 docker compose logs -f garmin-relay
 ```
 
+### Health and updates
+
+The image has a built-in healthcheck: `docker ps` shows the container as `unhealthy` when Garmin has been disconnected for more than 5 minutes. It probes `/healthz` on `127.0.0.1:8090` inside the container, so no port needs to be published.
+
+The published image is rebuilt every week on the latest Alpine packages and scanned for vulnerabilities, so `docker compose pull && docker compose up -d` picks up security fixes without waiting for a new release.
+
 ## Configuration
 
 Copy `config.example.yaml` to `config.yaml` and edit it. The full config with all options and defaults is shown in the [Docker setup](#setup) above.
@@ -185,6 +197,7 @@ Set `caption_routing_replaces_default: true` if you want caption addresses to **
 | `status` | Check Garmin session validity and SMTP connectivity |
 | `test-smtp` | Send a test email to verify SMTP settings |
 | `version` | Print version, commit hash, and build time |
+| `healthcheck` | Exit 0 if the running relay reports healthy (used by Docker) |
 
 All commands accept `-config <path>` to specify a config file (default: `config.yaml`).
 

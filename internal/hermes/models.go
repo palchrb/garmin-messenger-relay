@@ -69,6 +69,33 @@ func (t *HermesMessageType) IsReaction() bool {
 	return t != nil && *t == HermesMessageTypeReaction
 }
 
+// SentVia is the network a message left its sender over.
+type SentVia string
+
+const (
+	SentViaInternet  SentVia = "Internet"
+	SentViaSatellite SentVia = "Satellite"
+)
+
+// IMEI is a device IMEI. Hermes sends it as a string in some responses and as
+// a number in others; both decode.
+type IMEI string
+
+// UnmarshalJSON accepts a JSON string or number.
+func (i *IMEI) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err == nil {
+		*i = IMEI(s)
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(data, &n); err != nil {
+		return fmt.Errorf("imei: %w", err)
+	}
+	*i = IMEI(n.String())
+	return nil
+}
+
 // MediaType represents the type of a media attachment.
 type MediaType string
 
@@ -87,7 +114,10 @@ type UserLocation struct {
 	LongitudeDegrees              *float64 `json:"longitudeDegrees,omitempty"`
 	ElevationMeters               *float64 `json:"elevationMeters,omitempty"`
 	GroundVelocityMetersPerSecond *float64 `json:"groundVelocityMetersPerSecond,omitempty"`
-	CourseDegrees                 *float64 `json:"courseDegrees,omitempty"`
+	// GroundVelocityMeters is sent next to GroundVelocityMetersPerSecond; its meaning is unknown.
+	GroundVelocityMeters *float64   `json:"groundVelocityMeters,omitempty"`
+	CourseDegrees        *float64   `json:"courseDegrees,omitempty"`
+	LocationUpdatedTime  *time.Time `json:"locationUpdatedTime,omitempty"`
 }
 
 // StatusReceipt represents a delivery/read receipt for a message.
@@ -97,6 +127,12 @@ type StatusReceipt struct {
 	DeviceType            *DeviceType   `json:"deviceType,omitempty"`
 	MessageStatus         MessageStatus `json:"messageStatus"`
 	UpdatedAt             *time.Time    `json:"updatedAt,omitempty"`
+	// InstanceID is the app or device instance the status is for (all zeros for Hermes itself).
+	InstanceID *uuid.UUID `json:"instanceId,omitempty"`
+	// StatusSource is who reported the status, e.g. "Hermes" or "Unspecified".
+	StatusSource *string `json:"statusSource,omitempty"`
+	// MessageStatusInfo has only been seen as null.
+	MessageStatusInfo json.RawMessage `json:"messageStatusInfo,omitempty"`
 }
 
 // SimpleCompoundMessageId identifies a message within a conversation.
@@ -198,6 +234,11 @@ type MessageModel struct {
 	OtaUuid          *uuid.UUID         `json:"otaUuid,omitempty"`
 	FromUnitID       *string            `json:"fromUnitId,omitempty"`
 	IntendedUnitID   *string            `json:"intendedUnitId,omitempty"`
+	// SentVia is Internet or Satellite for messages from an inReach or the app.
+	SentVia             *SentVia `json:"sentVia,omitempty"`
+	FromImei            *IMEI    `json:"fromImei,omitempty"`
+	IntendedImei        *IMEI    `json:"intendedImei,omitempty"`
+	LiveTrackAccessCode *string  `json:"liveTrackAccessCode,omitempty"`
 }
 
 // UnmarshalJSON handles both REST API field names (messageId, conversationId)
@@ -271,6 +312,11 @@ type ConversationMessageModel struct {
 	OtaUuid          *uuid.UUID         `json:"otaUuid,omitempty"`
 	FromUnitID       *string            `json:"fromUnitId,omitempty"`
 	IntendedUnitID   *string            `json:"intendedUnitId,omitempty"`
+	// SentVia is Internet or Satellite for messages from an inReach or the app.
+	SentVia             *SentVia `json:"sentVia,omitempty"`
+	FromImei            *IMEI    `json:"fromImei,omitempty"`
+	IntendedImei        *IMEI    `json:"intendedImei,omitempty"`
+	LiveTrackAccessCode *string  `json:"liveTrackAccessCode,omitempty"`
 }
 
 // ---------------------------------------------------------------------------
@@ -338,19 +384,19 @@ type ConversationMuteDetailModel struct {
 // UserLocation and ReferencePoint serialize as explicit null when nil
 // (server rejects requests with those fields missing entirely).
 type SendMessageRequest struct {
-	To              []string           `json:"to"`
-	MessageBody     string             `json:"messageBody"`
-	UserLocation    *UserLocation      `json:"userLocation"`
-	ReferencePoint  *UserLocation      `json:"referencePoint"`
-	MessageType     *HermesMessageType `json:"messageType"`
-	IsPost          bool               `json:"isPost"`
-	MediaID         *uuid.UUID         `json:"mediaId"`
-	MediaType       *MediaType         `json:"mediaType"`
-	MediaMetadata   *MediaMetadata     `json:"mediaMetadata,omitempty"`
-	UUID            *uuid.UUID         `json:"uuid"`
-	OtaUuid         *uuid.UUID         `json:"otaUuid"`
+	To             []string           `json:"to"`
+	MessageBody    string             `json:"messageBody"`
+	UserLocation   *UserLocation      `json:"userLocation"`
+	ReferencePoint *UserLocation      `json:"referencePoint"`
+	MessageType    *HermesMessageType `json:"messageType"`
+	IsPost         bool               `json:"isPost"`
+	MediaID        *uuid.UUID         `json:"mediaId"`
+	MediaType      *MediaType         `json:"mediaType"`
+	MediaMetadata  *MediaMetadata     `json:"mediaMetadata,omitempty"`
+	UUID           *uuid.UUID         `json:"uuid"`
+	OtaUuid        *uuid.UUID         `json:"otaUuid"`
 	// ParentMessageID is set when sending a reaction to identify the target message.
-	ParentMessageID *uuid.UUID         `json:"parentMessageId,omitempty"`
+	ParentMessageID *uuid.UUID `json:"parentMessageId,omitempty"`
 }
 
 // SendMessageV2Response is the response from POST Message/Send v2.
@@ -379,6 +425,7 @@ type UpdateMessageStatusRequest struct {
 type StatusReceiptsForMessage struct {
 	MessageID      uuid.UUID       `json:"messageId"`
 	ConversationID uuid.UUID       `json:"conversationId"`
+	OtaUuid        *uuid.UUID      `json:"otaUuid,omitempty"`
 	StatusReceipts []StatusReceipt `json:"statusReceipts,omitempty"`
 }
 
@@ -417,9 +464,11 @@ type InReachMessageMetadata struct {
 
 // DeviceInstanceMetadata is per-device metadata for a physical device.
 type DeviceInstanceMetadata struct {
-	DeviceInstanceID       *uuid.UUID               `json:"deviceInstanceId,omitempty"`
-	IMEI                   *int64                   `json:"imei,omitempty"`
-	InReachMessageMetadata []InReachMessageMetadata `json:"inReachMessageMetadata,omitempty"`
+	DeviceInstanceID       *uuid.UUID                 `json:"deviceInstanceId,omitempty"`
+	IMEI                   *IMEI                      `json:"imei,omitempty"`
+	Mtmsn                  *int                       `json:"mtmsn,omitempty"`
+	Mtmsns                 map[string]json.RawMessage `json:"mtmsns,omitempty"`
+	InReachMessageMetadata []InReachMessageMetadata   `json:"inReachMessageMetadata,omitempty"`
 }
 
 // DeviceMetadataEntry is the inner deviceMetadata object.

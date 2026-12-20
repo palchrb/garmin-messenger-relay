@@ -1,0 +1,67 @@
+{
+  "metaData": {
+    "conversationId": "11111111-2222-5333-8444-555555555555",
+    "memberIds": ["aaaaaaaa-0000-5000-8000-000000000001", "bbbbbbbb-0000-5000-8000-000000000002"],
+    "updatedDate": "2026-01-02T10:42:18.42Z",
+    "createdDate": "2026-01-02T10:32:30.658Z",
+    "isMuted": false,
+    "isPost": false
+  },
+  "messages": [
+    {
+      "messageId": "08df0000-0000-0000-6045-bd7c74030000",
+      "parentMessageId": null,
+      "messageBody": "I'm checking in. Everything is okay.",
+      "from": "aaaaaaaa-0000-5000-8000-000000000001",
+      "sentAt": "2026-01-02T10:42:11.000Z",
+      "receivedAt": "2026-01-02T10:42:18.420Z",
+      "status": [
+        {
+          "userId": "aaaaaaaa-0000-5000-8000-000000000001",
+          "instanceId": "e5140000-0000-5000-8000-000000000003",
+          "deviceType": "inReach",
+          "messageStatus": "Sent",
+          "statusSource": "Unspecified",
+          "messageStatusInfo": null,
+          "updatedAt": "2026-01-02T10:42:18.657Z"
+        },
+        {
+          "userId": "bbbbbbbb-0000-5000-8000-000000000002",
+          "instanceId": "00000000-0000-0000-0000-000000000000",
+          "deviceType": "External",
+          "messageStatus": "Sent",
+          "statusSource": "Hermes",
+          "messageStatusInfo": null,
+          "updatedAt": "2026-01-02T10:42:18.908Z"
+        }
+      ],
+      "userLocation": {
+        "latitudeDegrees": 50.5,
+        "longitudeDegrees": 4.25,
+        "elevationMeters": 34.8,
+        "groundVelocityMetersPerSecond": 0.0,
+        "groundVelocityMeters": 0.0,
+        "courseDegrees": 0.0,
+        "locationUpdatedTime": "2026-01-02T10:42:11Z"
+      },
+      "referencePoint": null,
+      "messageType": "Unknown",
+      "mapShareUrl": null,
+      "mapSharePassword": null,
+      "liveTrackUrl": null,
+      "liveTrackAccessCode": null,
+      "fromDeviceType": "inReach",
+      "mediaId": "00000000-0000-0000-0000-000000000000",
+      "mediaType": null,
+      "transcription": null,
+      "otaUuid": "6b230000-c24a-80e4-8008-38297c7d8000",
+      "fromUnitId": "1234567890",
+      "intendedUnitId": null,
+      "sentVia": "Satellite",
+      "fromImei": "300000000000001",
+      "intendedImei": null
+    }
+  ],
+  "limit": 100,
+  "lastMessageId": null
+}
